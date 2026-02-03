@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=69.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "django-formatted-autofield"
+version = "0.1.0"
+description = "Django field that automatically generates formatted IDs with concurrency-safe sequence management"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "Peter Rauscher", email = "peter.rauscher@perpay.com"}
+]
+keywords = ["django", "field", "autofield", "sequence", "formatted"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Web Environment",
+    "Framework :: Django",
+    "Framework :: Django :: 4.2",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.8",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Internet :: WWW/HTTP",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+]
+dependencies = [
+    "django>=4.2,<5.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "pytest-django>=4.5",
+    "coverage>=7.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/peter-rauscher/django-formatted-autofield"
+Repository = "https://github.com/peter-rauscher/django-formatted-autofield"
+Issues = "https://github.com/peter-rauscher/django-formatted-autofield/issues"
+
+[tool.setuptools.packages.find]
+include = ["formatted_autofield*"]
+
+[tool.setuptools.package-data]
+formatted_autofield = ["migrations/*.py"]
