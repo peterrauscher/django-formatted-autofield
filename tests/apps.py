@@ -1,7 +1,3 @@
-"""
-Django app configuration for tests.
-"""
-
 from django.apps import AppConfig
 
 

@@ -1,9 +1,3 @@
-"""
-Comprehensive tests for FormattedAutoField.
-
-Tests cover all requirements from the technical specification.
-"""
-
 import threading
 from datetime import datetime
 from django.test import TestCase, TransactionTestCase

@@ -1,7 +1,3 @@
-"""
-Minimal Django settings for testing django-formatted-autofield.
-"""
-
 import os
 
 # Build paths

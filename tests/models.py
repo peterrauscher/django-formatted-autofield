@@ -1,7 +1,3 @@
-"""
-Test models for testing FormattedAutoField.
-"""
-
 from datetime import datetime
 from django.db import models
 from formatted_autofield import FormattedAutoField

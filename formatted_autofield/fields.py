@@ -1,7 +1,3 @@
-"""
-FormattedAutoField implementation.
-"""
-
 from django.db import models, transaction
 from django.core.exceptions import ValidationError
 

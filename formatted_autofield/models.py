@@ -1,7 +1,3 @@
-"""
-Internal models for django-formatted-autofield.
-"""
-
 from django.db import models
 
 

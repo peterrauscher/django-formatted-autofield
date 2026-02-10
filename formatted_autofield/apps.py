@@ -1,7 +1,3 @@
-"""
-Django app configuration for formatted_autofield.
-"""
-
 from django.apps import AppConfig
 
 
