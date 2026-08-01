@@ -218,13 +218,13 @@ class ConcurrencyTest(TransactionTestCase):
                 obj = ConcurrencyTestModel.objects.create()
                 with results_lock:
                     created_ids.append(obj.ticket_number)
-            except BaseException as exception:
+            except Exception as exception:
                 with results_lock:
                     exceptions.append(exception)
             finally:
                 try:
                     worker_connection.close()
-                except BaseException as exception:
+                except Exception as exception:
                     with results_lock:
                         exceptions.append(exception)
 
