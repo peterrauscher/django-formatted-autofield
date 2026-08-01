@@ -26,13 +26,25 @@ ROOT_URLCONF = ''
 TEMPLATES = []
 
 # Database
-# Using SQLite for simplicity in tests
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
+_database_engine = os.environ.get('DJANGO_TEST_DB_ENGINE')
+if _database_engine == 'django.db.backends.postgresql':
+    DATABASES = {
+        'default': {
+            'ENGINE': _database_engine,
+            'NAME': os.environ.get('DJANGO_TEST_DB_NAME'),
+            'USER': os.environ.get('DJANGO_TEST_DB_USER'),
+            'PASSWORD': os.environ.get('DJANGO_TEST_DB_PASSWORD'),
+            'HOST': os.environ.get('DJANGO_TEST_DB_HOST'),
+            'PORT': os.environ.get('DJANGO_TEST_DB_PORT'),
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.path.join(BASE_DIR, 'db.sqlite3'),
+        }
+    }
 
 # Internationalization
 LANGUAGE_CODE = 'en-us'

@@ -1,7 +1,9 @@
+import os
 import threading
+import time
 from datetime import datetime
 from django.test import TestCase, TransactionTestCase
-from django.db import transaction
+from django.db import connection, transaction
 
 from formatted_autofield import FormattedAutoField
 from formatted_autofield.models import Sequence
@@ -192,129 +194,67 @@ class UpdateOperationsTest(TestCase):
 
 
 class ConcurrencyTest(TransactionTestCase):
-    """
-    Test Case: Concurrency - Spawn 10 threads/processes creating objects simultaneously.
-
-    Expected Outcome: 10 unique IDs created with no skips or duplicates.
-
-    Note: Using TransactionTestCase to ensure proper database transaction handling
-    across threads. SQLite has limited concurrency support, so tests are adjusted
-    to verify uniqueness rather than requiring all operations to succeed.
-    """
+    """Verify PostgreSQL row locking during concurrent identifier allocation."""
 
     def test_concurrent_creation(self):
-        """Test that concurrent creation produces unique IDs."""
-        from django.db import connection
+        """All contending workers allocate a contiguous identifier range."""
+        if connection.vendor != "postgresql":
+            self.skipTest("PostgreSQL row locking is required for this concurrency test")
 
-        num_threads = 10
+        worker_count = 10
+        barrier = threading.Barrier(worker_count)
         created_ids = []
-        lock = threading.Lock()
+        exceptions = []
+        results_lock = threading.Lock()
+        previous_pgoptions = os.environ.get("PGOPTIONS")
+        os.environ["PGOPTIONS"] = "-c statement_timeout=10000 -c lock_timeout=10000"
 
-        def create_object(thread_id):
-            """Create an object and record its ID."""
-            from django.db import connection
-            # Close old connections to get fresh one per thread
-            connection.close()
+        def create_object():
+            from django.db import connection as worker_connection
 
-            max_retries = 3
-            for attempt in range(max_retries):
+            try:
+                worker_connection.close()
+                barrier.wait(timeout=10)
+                obj = ConcurrencyTestModel.objects.create()
+                with results_lock:
+                    created_ids.append(obj.ticket_number)
+            except BaseException as exception:
+                with results_lock:
+                    exceptions.append(exception)
+            finally:
                 try:
-                    obj = ConcurrencyTestModel.objects.create()
-                    with lock:
-                        created_ids.append(obj.ticket_number)
-                    break
-                except Exception as e:
-                    if attempt == max_retries - 1:
-                        # Only record error if all retries failed
-                        pass
-                    else:
-                        # Retry after short delay
-                        import time
-                        time.sleep(0.01 * (attempt + 1))
+                    worker_connection.close()
+                except BaseException as exception:
+                    with results_lock:
+                        exceptions.append(exception)
 
-        # Create threads
-        threads = []
-        for i in range(num_threads):
-            thread = threading.Thread(target=create_object, args=(i,))
-            threads.append(thread)
+        try:
+            workers = [
+                threading.Thread(target=create_object, daemon=True)
+                for _ in range(worker_count)
+            ]
+            for worker in workers:
+                worker.start()
 
-        # Start all threads
-        for thread in threads:
-            thread.start()
+            deadline = time.monotonic() + 30
+            for worker in workers:
+                worker.join(timeout=max(0, deadline - time.monotonic()))
+        finally:
+            if previous_pgoptions is None:
+                del os.environ["PGOPTIONS"]
+            else:
+                os.environ["PGOPTIONS"] = previous_pgoptions
 
-        # Wait for all threads to complete
-        for thread in threads:
-            thread.join()
-
-        # For SQLite, we just verify that IDs are unique (not duplicate)
-        # Other databases should get all 10
-        is_sqlite = connection.vendor == 'sqlite'
-
-        if is_sqlite:
-            # SQLite: just verify uniqueness of whatever was created
-            self.assertGreater(len(created_ids), 0, "At least some IDs should be created")
-            self.assertEqual(len(created_ids), len(set(created_ids)),
-                            f"Duplicate IDs found: {created_ids}")
-        else:
-            # PostgreSQL/MySQL: expect all to succeed
-            self.assertEqual(len(created_ids), num_threads,
-                            f"Expected {num_threads} IDs, got {len(created_ids)}")
-
-            # Verify all IDs are unique
-            self.assertEqual(len(created_ids), len(set(created_ids)),
-                            f"Duplicate IDs found: {created_ids}")
-
-            # Verify IDs are sequential (no skips)
-            sorted_ids = sorted(created_ids)
-            expected_ids = [f"TICKET-{i:05d}" for i in range(1, num_threads + 1)]
-            self.assertEqual(sorted_ids, expected_ids,
-                            f"IDs not sequential. Got: {sorted_ids}")
-
-    def test_uniqueness_guarantee(self):
-        """
-        Test that even under concurrent load, no duplicate IDs are created.
-        This is the core requirement - uniqueness is guaranteed.
-        """
-        from django.db import connection
-        connection.close()
-
-        num_threads = 20
-        created_ids = []
-        lock = threading.Lock()
-
-        def create_with_retry():
-            """Create an object with retries for SQLite."""
-            from django.db import connection
-            connection.close()
-
-            max_retries = 5
-            for attempt in range(max_retries):
-                try:
-                    obj = ConcurrencyTestModel.objects.create()
-                    with lock:
-                        created_ids.append(obj.ticket_number)
-                    return
-                except Exception:
-                    if attempt < max_retries - 1:
-                        import time
-                        time.sleep(0.02 * (attempt + 1))
-
-        threads = [threading.Thread(target=create_with_retry) for _ in range(num_threads)]
-
-        for thread in threads:
-            thread.start()
-
-        for thread in threads:
-            thread.join()
-
-        # CRITICAL TEST: Verify NO duplicates (this must pass even on SQLite)
-        unique_ids = set(created_ids)
-        self.assertEqual(len(created_ids), len(unique_ids),
-                        f"CRITICAL FAILURE: Duplicate IDs found! IDs: {sorted(created_ids)}")
-
-        # Verify we got a reasonable number of IDs
-        self.assertGreater(len(created_ids), num_threads // 2,
-                          f"Too few IDs created: {len(created_ids)} out of {num_threads}")
+        self.assertFalse(
+            any(worker.is_alive() for worker in workers),
+            "Workers did not finish within the 30-second deadline",
+        )
+        self.assertEqual(exceptions, [], f"Workers raised exceptions: {exceptions!r}")
+        self.assertEqual(len(created_ids), worker_count)
+        self.assertEqual(
+            sorted(created_ids),
+            [f"TICKET-{number:05d}" for number in range(1, worker_count + 1)],
+        )
 
 
 class FieldConfigurationTest(TestCase):
