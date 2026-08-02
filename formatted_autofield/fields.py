@@ -1,4 +1,4 @@
-from django.db import models, transaction
+from django.db import models, router, transaction
 from django.core.exceptions import ValidationError
 
 
@@ -146,13 +146,15 @@ class FormattedAutoField(models.CharField):
         meta = model_instance._meta
         sequence_key = f"{meta.app_label}.{meta.model_name}.{self.name}"
 
-        # Get the database alias for this model
-        db_alias = model_instance._state.db or 'default'
+        # Resolve the database alias for this model using Django's routing policy
+        db_alias = router.db_for_write(model_instance.__class__, instance=model_instance)
+        if db_alias is None:
+            db_alias = 'default'
 
         # Use atomic transaction with row-level locking for concurrency safety
         with transaction.atomic(using=db_alias):
             # Get or create the sequence record with lock
-            sequence, created = Sequence.objects.select_for_update().get_or_create(
+            sequence, created = Sequence.objects.using(db_alias).select_for_update().get_or_create(
                 key=sequence_key,
                 defaults={'last_value': self.start_at - 1}
             )
