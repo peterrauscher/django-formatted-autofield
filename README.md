@@ -340,12 +340,11 @@ Internal model for tracking sequence values. Generally, you don't need to intera
 
 ## Common Patterns
 
-### Year-Based Sequences
+### Year-Prefixed Identifiers
 
-Reset sequence each year by using year in the key:
+Use a year placeholder to include the current year in the rendered identifier:
 
 ```python
-# This approach creates separate sequences per year automatically
 class Invoice(models.Model):
     invoice_number = FormattedAutoField(
         format_string="{year}-{seq:05d}",
@@ -353,7 +352,7 @@ class Invoice(models.Model):
     )
 ```
 
-Result: `2026-00001`, `2026-00002`, ... then in 2027: `2027-00001`, `2027-00002`, ...
+Placeholder values affect only the rendered identifier. Each FormattedAutoField keeps one counter for its app/model/field identity. The numeric sequence continues when the callable year changes, for example from `2026-00002` to `2027-00003`.
 
 ### Department-Specific Sequences
 
