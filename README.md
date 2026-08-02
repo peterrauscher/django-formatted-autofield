@@ -38,6 +38,15 @@ Run migrations to create the sequence table:
 python manage.py migrate formatted_autofield
 ```
 
+
+## Compatibility
+
+- **Python:** 3.10–3.13 (`>=3.10`, exactly 3.10 through 3.13 in classifiers)
+- **Django:** 5.2.x (`django>=5.2,<5.3`)
+- **Databases:**
+  - PostgreSQL is the CI-covered backend (including strict concurrency test coverage)
+  - SQLite is supported for development and single-instance workflows, with reduced concurrency behavior
+
 ## Quick Start
 
 ```python
