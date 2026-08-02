@@ -1,3 +1,5 @@
+from importlib.metadata import version
+
 from formatted_autofield import FormattedAutoField
 import os
 import threading
@@ -378,3 +380,15 @@ class SequenceModelTest(TestCase):
 
         seq.refresh_from_db()
         self.assertGreater(seq.updated_at, original_updated)
+
+
+class PackageMetadataTest(TestCase):
+    """Test package metadata and runtime version contract."""
+
+    def test_runtime_version_matches_installed_metadata(self):
+        """The installed distribution version must match formatted_autofield.__version__."""
+        from formatted_autofield import __version__ as runtime_version
+
+        installed_version = version("django-formatted-autofield")
+
+        self.assertEqual(runtime_version, installed_version)
