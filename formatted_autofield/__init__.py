@@ -1,6 +1,6 @@
+from ._version import __version__
 from .fields import FormattedAutoField
 
-__version__ = '0.1.0'
 __all__ = ['FormattedAutoField']
 
 # Set default app config

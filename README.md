@@ -433,6 +433,16 @@ MIT License - see LICENSE file for details.
 - **Issues**: https://github.com/Perpay/django-formatted-autofield/issues
 
 ## Changelog
+### 0.3.0 (Unreleased)
+
+- Consolidate package version source in `formatted_autofield._version` and consume it from both distribution metadata and runtime attribute.
+- Set supported versions to Python 3.10–3.13 and Django 5.2 (`django>=5.2,<5.3`).
+- Keep PostgreSQL as the supported concurrency-verified backend in CI.
+
+### 0.2.0
+
+- Added Django 4.1 support in documented release notes.
+
 
 ### 0.1.0 (2026-02-02)
 
