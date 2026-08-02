@@ -1,11 +1,11 @@
+from formatted_autofield import FormattedAutoField
 import os
 import threading
 import time
 from datetime import datetime
 from django.test import TestCase, TransactionTestCase
-from django.db import connection, transaction
-
-from formatted_autofield import FormattedAutoField
+from django.test.utils import override_settings
+from django.db import connection, connections, transaction
 from formatted_autofield.models import Sequence
 from .models import (
     SimpleSequenceModel,
@@ -14,6 +14,7 @@ from .models import (
     CustomStartModel,
     ManualOverrideModel,
     ConcurrencyTestModel,
+    RoutedSequenceModel,
 )
 
 
@@ -193,6 +194,25 @@ class UpdateOperationsTest(TestCase):
         self.assertEqual(obj.description, "Updated")
 
 
+
+def _ensure_routed_tables_exist():
+    for alias in ("default", "routed"):
+        with connections[alias].schema_editor() as schema_editor:
+            schema_editor.create_model(RoutedSequenceModel)
+
+
+def _drop_routed_tables():
+    for alias in ("default", "routed"):
+        with connections[alias].schema_editor() as schema_editor:
+            schema_editor.delete_model(RoutedSequenceModel)
+
+
+def _database_alias_names_distinct():
+    return connections["default"].settings_dict["NAME"] != connections["routed"].settings_dict["NAME"]
+
+
+def _assert_alias_distinct():
+    assert _database_alias_names_distinct()
 class ConcurrencyTest(TransactionTestCase):
     """Verify PostgreSQL row locking during concurrent identifier allocation."""
 
@@ -255,6 +275,35 @@ class ConcurrencyTest(TransactionTestCase):
             sorted(created_ids),
             [f"TICKET-{number:05d}" for number in range(1, worker_count + 1)],
         )
+
+
+class RoutedSequenceAllocationTest(TransactionTestCase):
+    """Verify routed writes and sequence allocation stay on the routed database."""
+
+    databases = {"default", "routed"}
+
+    def test_routed_model_and_sequence_use_routed_database(self):
+        self.assertTrue(_database_alias_names_distinct())
+
+        _ensure_routed_tables_exist()
+        try:
+            with override_settings(DATABASE_ROUTERS=['tests.routers.RoutedSequenceRouter']):
+                instance = RoutedSequenceModel.objects.create()
+
+            self.assertEqual(instance.sequence_value, "ROUTED-00001")
+            self.assertTrue(
+                RoutedSequenceModel.objects.using("routed").filter(pk=instance.pk).exists()
+            )
+            self.assertFalse(
+                RoutedSequenceModel.objects.using("default").filter(pk=instance.pk).exists()
+            )
+
+            sequence_key = "tests.routedsequencemodel.sequence_value"
+            routed_sequence = Sequence.objects.using("routed").get(key=sequence_key)
+            self.assertEqual(routed_sequence.last_value, 1)
+            self.assertFalse(Sequence.objects.using("default").filter(key=sequence_key).exists())
+        finally:
+            _drop_routed_tables()
 
 
 class FieldConfigurationTest(TestCase):

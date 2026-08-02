@@ -86,3 +86,15 @@ class ConcurrencyTestModel(models.Model):
 
     class Meta:
         app_label = 'tests'
+
+
+class RoutedSequenceModel(models.Model):
+    """Model used only for router-based sequence allocation coverage."""
+
+    sequence_value = FormattedAutoField(
+        format_string="ROUTED-{seq:05d}",
+        primary_key=True
+    )
+
+    class Meta:
+        app_label = 'tests'
